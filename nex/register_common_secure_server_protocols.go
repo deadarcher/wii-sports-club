@@ -178,22 +178,31 @@ func registerCommonSecureServerProtocols() {
 			fmt.Printf("[NAT]   targetList[%d] = %s\n", i, string(target))
 		}
 
-		// Update senderConn.StationURLs with the exact P2P probe station URL.
-		// BUG FIXED: this was never actually done before (only commented as intent).
-		// GetSessionURLs hands out conn.StationURLs[0] to peers, which until now stayed
-		// frozen at the stale Register-time port forever. The console opens a FRESH local
-		// socket specifically for NAT probing (a different port than the one registered at
-		// connect time), and only reports that real port here via stationToProbe. Without
-		// this update, every retry of GetSessionURLs kept returning the same stale port,
-		// so peers kept punching to a dead socket and P2P failed deterministically on every
-		// attempt for the same pair — not randomly, and not fixable by retrying.
-		probeURL := nex_types.NewStationURL(stationToProbe)
-		if len(senderConn.StationURLs) == 0 {
-			senderConn.StationURLs = append(senderConn.StationURLs, probeURL.Copy().(nex_types.StationURL))
-		} else if len(senderConn.StationURLs) == 1 {
-			senderConn.StationURLs = append(senderConn.StationURLs, probeURL.Copy().(nex_types.StationURL))
-		} else {
-			senderConn.StationURLs[1] = probeURL.Copy().(nex_types.StationURL)
+		// The WSC client (USA v112) sends stationToProbe as a bare string with no scheme and
+		// no address, e.g. "port=55240;CID=0;PID=<pid>;RVCID=4;...;probeinit=1". The port is
+		// a socket the console opened for P2P (not the port of its server connection), and
+		// only the server knows the address the console is reachable at, so fill it in from
+		// the connection. The string is otherwise relayed exactly as the client wrote it.
+		senderIP := connectionIP(senderConn)
+		fmt.Printf("[NAT]   sender UDP = %s\n", senderConn.Address().String())
+		probeRaw := withStationAddress(string(stationToProbe), senderIP)
+		probeURL := parseLooseStationURL(probeRaw)
+		if !strings.Contains(probeRaw, ":/") {
+			// Relay it with a scheme: the receiving console's StationURL parser, like
+			// nex-go's, may reject a URL with no "scheme:/" and then never probe.
+			probeRaw = "prudp:/" + probeRaw
+		}
+
+		// GetSessionURLs hands peers the sender's last station URL, which still carries the
+		// Register-time port. Point it at the probe socket's port, keeping the registered
+		// address, type flags and IDs. (The previous code replaced the whole URL with the
+		// probe URL, which parsed to an empty StationURL for scheme-less input.)
+		if n := len(senderConn.StationURLs); n > 0 {
+			if port, ok := probeURL.PortNumber(); ok && port != 0 {
+				public := senderConn.StationURLs[n-1].Copy().(nex_types.StationURL)
+				public.SetPortNumber(port)
+				senderConn.StationURLs[n-1] = public
+			}
 		}
 
 		// Broadcast InitiateProbe to ALL other connected players in the gathering
@@ -220,24 +229,33 @@ func registerCommonSecureServerProtocols() {
 		}
 
 		for _, targetStr := range targetList {
-			targetStation := nex_types.NewStationURL(targetStr)
+			targetStation := parseLooseStationURL(string(targetStr))
 
-			// BUGFIX: RVCID != PRUDP CID !
+			// Prefer the PID when the station URL carries one. The WSC client (USA v112)
+			// sends targets as "PID=0;RVCID=<n>", so fall back to the RVCID, which is the
+			// PRUDP connection ID the server assigned at Register (same as upstream Pretendo).
 			var targetConn *nex.PRUDPConnection
 			targetPIDStr, _ := targetStation.ParamValue("PID")
-			if targetPIDStr != "" {
-				targetPIDInt, _ := strconv.ParseUint(targetPIDStr, 10, 64)
+			if targetPIDInt, _ := strconv.ParseUint(targetPIDStr, 10, 64); targetPIDInt != 0 {
 				targetConn = globals.SecureEndpoint.FindConnectionByPID(targetPIDInt)
+			}
+			if targetConn == nil {
+				if rvcid, ok := targetStation.RVConnectionID(); ok && rvcid != 0 {
+					targetConn = globals.SecureEndpoint.FindConnectionByID(rvcid)
+				}
+			}
+			if targetConn != nil && uint64(targetConn.PID()) == senderPID {
+				targetConn = nil // never ask a client to probe itself
 			}
 
 			if targetConn != nil {
 				tPID := uint64(targetConn.PID())
 
 				fmt.Printf("[NAT] 🚀 InitiateProbe: Sender PID=%d (CID=%d) → Target PID=%d (RVCID=%d, Station: %s)\n",
-					senderPID, senderCID, tPID, targetConn.ID, probeURL.URL())
+					senderPID, senderCID, tPID, targetConn.ID, probeRaw)
 
 				rmcRequestStream := nex.NewByteStreamOut(targetConn.Endpoint().LibraryVersions(), targetConn.Endpoint().ByteStreamSettings())
-				probeURL.WriteTo(rmcRequestStream)
+				nex_types.NewString(probeRaw).WriteTo(rmcRequestStream)
 				rmcRequestBody := rmcRequestStream.Bytes()
 
 				rmcRequest := nex.NewRMCRequest(globals.SecureEndpoint)
