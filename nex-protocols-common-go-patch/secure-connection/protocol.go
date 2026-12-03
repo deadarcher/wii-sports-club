@@ -51,6 +51,7 @@ func NewCommonProtocol(protocol secure_connection.Interface) *CommonProtocol {
 	protocol.SetHandlerRegisterEx(commonProtocol.registerEx)
 	protocol.SetHandlerReplaceURL(commonProtocol.replaceURL)
 	protocol.SetHandlerSendReport(commonProtocol.sendReport)
+	protocol.SetHandlerTestConnectivity(commonProtocol.testConnectivity)
 
 	return commonProtocol
 }
