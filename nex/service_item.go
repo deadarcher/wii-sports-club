@@ -19,9 +19,13 @@ import (
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/PretendoNetwork/nex-go/v2"
 	"github.com/PretendoNetwork/nex-go/v2/types"
+	common_globals "github.com/PretendoNetwork/nex-protocols-common-go/v2/globals"
+	notifications "github.com/PretendoNetwork/nex-protocols-go/v2/notifications"
+	notifications_types "github.com/PretendoNetwork/nex-protocols-go/v2/notifications/types"
 	service_item "github.com/PretendoNetwork/nex-protocols-go/v2/service-item/wii-sports-club"
 	service_item_types "github.com/PretendoNetwork/nex-protocols-go/v2/service-item/wii-sports-club/types"
 
@@ -86,15 +90,44 @@ func serviceItemReply(packet nex.PacketInterface, callID uint32, methodID uint32
 	return response, nil
 }
 
-// beginRequest stores the parameters and replies with a fresh request ID.
+// beginRequest stores the parameters, replies with a fresh request ID, then tells the
+// client the request is done. The client waits for that ServiceItemRequestCompleted
+// notification (Param1 = request ID) before it calls the matching *Response method;
+// without it a real Wii U gave up with error 106-0112 (2026-11-25). Pretendo's Team Kirby
+// Clash Deluxe server does the same for its ServiceItem requests.
 func beginRequest(packet nex.PacketInterface, callID uint32, methodID uint32, param any) (*nex.RMCMessage, *nex.Error) {
 	requestID := serviceItemRequestID.Add(1)
 	serviceItemPending.Store(requestID, pendingRequest{pid: packet.Sender().PID(), method: methodID, param: param})
 	serviceItemLog(packet, "method 0x%X -> requestID %d param=%+v", methodID, requestID, param)
 
+	notifyRequestCompleted(packet, requestID)
+
 	return serviceItemReply(packet, callID, methodID, func(stream *nex.ByteStreamOut) {
 		types.NewUInt32(requestID).WriteTo(stream)
 	})
+}
+
+// notifyRequestCompleted sends ServiceItemRequestCompleted for requestID to the caller, shortly
+// after the RMC reply so the client already knows the request ID when the notification lands.
+func notifyRequestCompleted(packet nex.PacketInterface, requestID uint32) {
+	connection := packet.Sender()
+	endpoint, ok := connection.Endpoint().(*nex.PRUDPEndPoint)
+	if !ok {
+		return
+	}
+	pid := connection.PID()
+
+	event := notifications_types.NewNotificationEvent()
+	event.PIDSource = pid
+	event.Type = types.NewUInt32(notifications.BuildNotificationType(notifications.NotificationCategories.ServiceItemRequestCompleted, notifications.NotificationSubTypes.ServiceItemRequestCompleted.None))
+	event.Param1 = types.NewUInt32(requestID)
+	event.Param2 = types.NewUInt32(1)
+
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		serviceItemLog(packet, "ServiceItemRequestCompleted(requestID=%d) sent", requestID)
+		common_globals.SendNotificationEvent(endpoint, event, []uint64{uint64(pid)})
+	}()
 }
 
 // takeRequest returns (and forgets) the parameters stored for a request ID.
