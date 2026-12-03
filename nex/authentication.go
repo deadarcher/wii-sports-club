@@ -30,6 +30,13 @@ func StartAuthenticationServer() {
 
 		pid := uint64(packet.Sender().PID())
 		fmt.Printf("[Auth] PID=%d %s\n", pid, DescribeMethod(request.ProtocolID, request.MethodID))
+		if globals.Config.LogRMC && len(request.Parameters) > 0 {
+			fmt.Printf("[Auth]   params (%d bytes): %x\n", len(request.Parameters), request.Parameters)
+		}
+	})
+
+	globals.AuthenticationEndpoint.OnError(func(err *nex.Error) {
+		fmt.Printf("[Auth] ERROR 0x%08X %s\n", err.ResultCode, err.Message)
 	})
 
 	registerCommonAuthenticationServerProtocols()

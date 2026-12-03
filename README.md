@@ -16,7 +16,7 @@ matchmaking, NAT traversal, ranking and DataStore.
 
 | Property | Value |
 |---|---|
-| Game server ID | `10144E00` |
+| Game server ID | `1012F100` (confirmed from a USA v112 client requesting its NEX token; `10144E00` was wrong) |
 | Access key | `4d324052` |
 | NEX library version | `3.4.7` |
 

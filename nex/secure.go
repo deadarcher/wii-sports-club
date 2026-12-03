@@ -31,6 +31,13 @@ func StartSecureServer() {
 
 		pid := uint64(packet.Sender().PID())
 		fmt.Printf("[Secure] PID=%d %s\n", pid, DescribeMethod(request.ProtocolID, request.MethodID))
+		if globals.Config.LogRMC && len(request.Parameters) > 0 {
+			fmt.Printf("[Secure]   params (%d bytes): %x\n", len(request.Parameters), request.Parameters)
+		}
+	})
+
+	globals.SecureEndpoint.OnError(func(err *nex.Error) {
+		fmt.Printf("[Secure] ERROR 0x%08X %s\n", err.ResultCode, err.Message)
 	})
 
 	globals.MatchmakingManager = common_globals.NewMatchmakingManager(globals.SecureEndpoint, database.Postgres)
