@@ -24,7 +24,7 @@ ARG app_dir
 WORKDIR ${app_dir}
 
 RUN addgroup go && adduser -D -G go go
-RUN mkdir -p ${app_dir}/log && chown go:go ${app_dir}/log
+RUN mkdir -p ${app_dir}/log ${app_dir}/reports && chown go:go ${app_dir}/log ${app_dir}/reports
 USER go
 
 COPY --from=build ${app_dir}/build/server ${app_dir}/server
