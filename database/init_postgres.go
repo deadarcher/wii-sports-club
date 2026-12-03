@@ -164,5 +164,10 @@ func initPostgres() {
 		os.Exit(1)
 	}
 
+	if err = initServiceItemTables(); err != nil {
+		globals.Logger.Critical(err.Error())
+		os.Exit(1)
+	}
+
 	globals.Logger.Success("Postgres tables created")
 }

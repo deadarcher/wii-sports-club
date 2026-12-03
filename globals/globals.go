@@ -1,7 +1,7 @@
 package globals
 
 import (
-	pb "github.com/PretendoNetwork/grpc-go/account"
+	pb "github.com/PretendoNetwork/grpc/go/account/v2"
 	"github.com/PretendoNetwork/nex-go/v2"
 	common_globals "github.com/PretendoNetwork/nex-protocols-common-go/v2/globals"
 	"github.com/PretendoNetwork/plogger-go"
@@ -10,14 +10,12 @@ import (
 )
 
 var Logger *plogger.Logger
-var KerberosPassword = "password" // * Default password
-var NEXTokenAESKey []byte
-var NEXPasswordSecret []byte
+var KerberosPassword string // * Random per process unless PN_WSC_KERBEROS_PASSWORD is set
 var AuthenticationServer *nex.PRUDPServer
 var AuthenticationEndpoint *nex.PRUDPEndPoint
 var SecureServer *nex.PRUDPServer
 var SecureEndpoint *nex.PRUDPEndPoint
 var GRPCAccountClientConnection *grpc.ClientConn
-var GRPCAccountClient pb.AccountClient
+var GRPCAccountClient pb.AccountServiceClient
 var GRPCAccountCommonMetadata metadata.MD
 var MatchmakingManager *common_globals.MatchmakingManager

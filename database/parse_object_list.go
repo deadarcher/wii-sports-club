@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Protarium-Network/wii-sports-club/globals"
 	nextypes "github.com/PretendoNetwork/nex-go/v2/types"
 	"github.com/PretendoNetwork/nex-protocols-go/v2/datastore/types"
+	"github.com/Protarium-Network/wii-sports-club/globals"
 	"github.com/lib/pq"
 )
 

@@ -2,13 +2,11 @@ package nex
 
 import (
 	"fmt"
-	"os"
-	"strconv"
 
-	"github.com/Protarium-Network/wii-sports-club/database"
-	"github.com/Protarium-Network/wii-sports-club/globals"
 	nex "github.com/PretendoNetwork/nex-go/v2"
 	common_globals "github.com/PretendoNetwork/nex-protocols-common-go/v2/globals"
+	"github.com/Protarium-Network/wii-sports-club/database"
+	"github.com/Protarium-Network/wii-sports-club/globals"
 )
 
 func StartSecureServer() {
@@ -23,7 +21,7 @@ func StartSecureServer() {
 	// globals.SecureServer.ByteStreamSettings.UseStructureHeader = true
 
 	globals.SecureServer.LibraryVersions.SetDefault(nex.NewLibraryVersion(3, 4, 7))
-	globals.SecureServer.AccessKey = "4d324052"
+	globals.SecureServer.AccessKey = globals.AccessKey
 
 	globals.SecureEndpoint.OnData(func(packet nex.PacketInterface) {
 		request := packet.RMCMessage()
@@ -39,7 +37,7 @@ func StartSecureServer() {
 
 	registerCommonSecureServerProtocols()
 
-	port, _ := strconv.Atoi(os.Getenv("PN_SECURE_SERVER_PORT"))
+	port := globals.Config.SecureServerPort
 
 	globals.SecureServer.Listen(port)
 }

@@ -3,7 +3,6 @@ module github.com/Protarium-Network/wii-sports-club
 go 1.25.0
 
 require (
-	github.com/PretendoNetwork/grpc-go v1.0.2
 	github.com/PretendoNetwork/nex-go/v2 v2.1.3
 	github.com/PretendoNetwork/nex-protocols-common-go/v2 v2.4.0
 	github.com/PretendoNetwork/nex-protocols-go/v2 v2.2.1
@@ -14,7 +13,10 @@ require (
 	google.golang.org/grpc v1.83.0
 )
 
-require github.com/PretendoNetwork/pq-extended v1.0.0
+require (
+	github.com/PretendoNetwork/grpc/go v0.0.0-20261111211536-4817f610644e
+	github.com/PretendoNetwork/pq-extended v1.0.0
+)
 
 require (
 	github.com/dolthub/maphash v0.1.0 // indirect

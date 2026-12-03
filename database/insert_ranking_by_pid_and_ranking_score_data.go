@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Protarium-Network/wii-sports-club/globals"
 	"github.com/PretendoNetwork/nex-go/v2/types"
 	ranking_types "github.com/PretendoNetwork/nex-protocols-go/v2/ranking/types"
+	"github.com/Protarium-Network/wii-sports-club/globals"
 )
 
 func InsertRankingByPIDAndRankingScoreData(pid types.PID, rankingScoreData ranking_types.RankingScoreData, uniqueID types.UInt64) error {

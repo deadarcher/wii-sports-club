@@ -2,6 +2,7 @@ package globals
 
 import (
 	"sync"
+
 	nex_types "github.com/PretendoNetwork/nex-go/v2/types"
 )
 
@@ -15,11 +16,11 @@ type PlayerInfo struct {
 
 // SessionInfo stores information about a matchmaking session
 type SessionInfo struct {
-	GID         uint32
-	GameMode    uint32
-	Sport       string
-	PlayerPIDs  []uint32
-	MaxPlayers  uint32
+	GID        uint32
+	GameMode   uint32
+	Sport      string
+	PlayerPIDs []uint32
+	MaxPlayers uint32
 }
 
 var (

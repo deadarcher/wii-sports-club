@@ -2,11 +2,9 @@ package nex
 
 import (
 	"fmt"
-	"os"
-	"strconv"
 
-	"github.com/Protarium-Network/wii-sports-club/globals"
 	"github.com/PretendoNetwork/nex-go/v2"
+	"github.com/Protarium-Network/wii-sports-club/globals"
 )
 
 var serverBuildString string
@@ -22,7 +20,7 @@ func StartAuthenticationServer() {
 	// globals.AuthenticationServer.ByteStreamSettings.UseStructureHeader = true
 
 	globals.AuthenticationServer.LibraryVersions.SetDefault(nex.NewLibraryVersion(3, 4, 7))
-	globals.AuthenticationServer.AccessKey = "4d324052"
+	globals.AuthenticationServer.AccessKey = globals.AccessKey
 
 	globals.AuthenticationEndpoint.OnData(func(packet nex.PacketInterface) {
 		request := packet.RMCMessage()
@@ -36,7 +34,7 @@ func StartAuthenticationServer() {
 
 	registerCommonAuthenticationServerProtocols()
 
-	port, _ := strconv.Atoi(os.Getenv("PN_AUTHENTICATION_SERVER_PORT"))
+	port := globals.Config.AuthenticationServerPort
 
 	globals.AuthenticationServer.Listen(port)
 }

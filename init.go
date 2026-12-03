@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"encoding/hex"
 	"os"
 	"strconv"
@@ -15,78 +16,74 @@ import (
 	"github.com/Protarium-Network/wii-sports-club/globals"
 )
 
+// defaultGameServerIDs are the NEX game server IDs Wii Sports Club is known to request tokens for.
+// Override with PN_WSC_GAME_SERVER_IDS (comma separated) once confirmed per region.
+var defaultGameServerIDs = []string{"1012F100", "10144E00"}
+
+func requireEnv(name string) string {
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		globals.Logger.Criticalf("%s environment variable not set", name)
+		os.Exit(1)
+	}
+
+	return value
+}
+
+func requirePort(name string) int {
+	value := requireEnv(name)
+	port, err := strconv.Atoi(value)
+	if err != nil || port < 0 || port > 65535 {
+		globals.Logger.Criticalf("%s is not a valid port. Expected 0-65535, got %s", name, value)
+		os.Exit(1)
+	}
+
+	return port
+}
+
 func init() {
 	globals.Logger = plogger.NewLogger()
 
-	var err error
-
-	err = godotenv.Load()
-	if err != nil {
-		globals.Logger.Warning("Error loading .env file")
+	if err := godotenv.Load(); err != nil {
+		globals.Logger.Warning("No .env file loaded; using the process environment")
 	}
 
-	postgresURI := os.Getenv("PN_POSTGRES_URI")
-	kerberosPassword := os.Getenv("PN_KERBEROS_PASSWORD")
-	authenticationServerPort := os.Getenv("PN_AUTHENTICATION_SERVER_PORT")
-	secureServerHost := os.Getenv("PN_SECURE_SERVER_HOST")
-	secureServerPort := os.Getenv("PN_SECURE_SERVER_PORT")
-	tokenAESKey := os.Getenv("PN_NEX_TOKEN_AES_KEY")
-	passwordSecret := os.Getenv("PN_NEX_PASSWORD_SECRET")
+	globals.Config.PostgresURI = requireEnv("PN_WSC_POSTGRES_URI")
+	globals.Config.AuthenticationServerPort = requirePort("PN_WSC_AUTHENTICATION_SERVER_PORT")
+	globals.Config.SecureServerHost = requireEnv("PN_WSC_SECURE_SERVER_HOST")
+	globals.Config.SecureServerPort = requirePort("PN_WSC_SECURE_SERVER_PORT")
+	globals.Config.AccountGRPCHost = requireEnv("PN_WSC_ACCOUNT_GRPC_HOST")
+	globals.Config.AccountGRPCPort = uint16(requirePort("PN_WSC_ACCOUNT_GRPC_PORT"))
+	globals.Config.AccountGRPCAPIKey = os.Getenv("PN_WSC_ACCOUNT_GRPC_API_KEY")
+	globals.Config.LogRMC = strings.EqualFold(os.Getenv("PN_WSC_LOG_RMC"), "true")
 
-	if strings.TrimSpace(postgresURI) == "" {
-		globals.Logger.Error("PN_POSTGRES_URI environment variable not set")
-		os.Exit(0)
+	globals.Config.GameServerIDs = defaultGameServerIDs
+	if ids := strings.TrimSpace(os.Getenv("PN_WSC_GAME_SERVER_IDS")); ids != "" {
+		globals.Config.GameServerIDs = strings.Split(strings.ReplaceAll(ids, " ", ""), ",")
 	}
 
-	if strings.TrimSpace(kerberosPassword) == "" {
-		globals.Logger.Warningf("PN_KERBEROS_PASSWORD environment variable not set. Using default password: %q", globals.KerberosPassword)
-	} else {
-		globals.KerberosPassword = kerberosPassword
+	if globals.Config.AccountGRPCAPIKey == "" {
+		globals.Logger.Warning("PN_WSC_ACCOUNT_GRPC_API_KEY not set; the account server will likely reject gRPC calls")
+	}
+
+	// * The Kerberos password only protects tickets between this process's own auth and secure
+	// * servers, so a random one per run is fine (and is what Pretendo's servers do).
+	globals.KerberosPassword = os.Getenv("PN_WSC_KERBEROS_PASSWORD")
+	if globals.KerberosPassword == "" {
+		buf := make([]byte, 16)
+		if _, err := rand.Read(buf); err != nil {
+			globals.Logger.Criticalf("Failed to generate Kerberos password: %v", err)
+			os.Exit(1)
+		}
+		globals.KerberosPassword = hex.EncodeToString(buf)
 	}
 
 	globals.AuthenticationServerAccount = nex.NewAccount(types.NewPID(1), "Quazal Authentication", globals.KerberosPassword)
 	globals.SecureServerAccount = nex.NewAccount(types.NewPID(2), "Quazal Rendez-Vous", globals.KerberosPassword)
 
-	globals.NEXTokenAESKey, err = hex.DecodeString(tokenAESKey)
-	if err != nil || len(globals.NEXTokenAESKey) != 32 {
-		globals.Logger.Critical("PN_NEX_TOKEN_AES_KEY must be a 64-character hexadecimal AES-256 key")
+	if err := globals.ConnectToAccountGRPC(globals.Config.AccountGRPCHost, globals.Config.AccountGRPCPort, globals.Config.AccountGRPCAPIKey); err != nil {
+		globals.Logger.Criticalf("Failed to connect to account gRPC server: %v", err)
 		os.Exit(1)
-	}
-	globals.NEXPasswordSecret, err = hex.DecodeString(passwordSecret)
-	if err != nil || len(globals.NEXPasswordSecret) < 32 {
-		globals.Logger.Critical("PN_NEX_PASSWORD_SECRET must contain at least 32 bytes encoded as hexadecimal")
-		os.Exit(1)
-	}
-
-	if strings.TrimSpace(authenticationServerPort) == "" {
-		globals.Logger.Error("PN_AUTHENTICATION_SERVER_PORT environment variable not set")
-		os.Exit(0)
-	}
-
-	if port, err := strconv.Atoi(authenticationServerPort); err != nil {
-		globals.Logger.Errorf("PN_AUTHENTICATION_SERVER_PORT is not a valid port. Expected 0-65535, got %s", authenticationServerPort)
-		os.Exit(0)
-	} else if port < 0 || port > 65535 {
-		globals.Logger.Errorf("PN_AUTHENTICATION_SERVER_PORT is not a valid port. Expected 0-65535, got %s", authenticationServerPort)
-		os.Exit(0)
-	}
-
-	if strings.TrimSpace(secureServerHost) == "" {
-		globals.Logger.Error("PN_SECURE_SERVER_HOST environment variable not set")
-		os.Exit(0)
-	}
-
-	if strings.TrimSpace(secureServerPort) == "" {
-		globals.Logger.Error("PN_SECURE_SERVER_PORT environment variable not set")
-		os.Exit(0)
-	}
-
-	if port, err := strconv.Atoi(secureServerPort); err != nil {
-		globals.Logger.Errorf("PN_SECURE_SERVER_PORT is not a valid port. Expected 0-65535, got %s", secureServerPort)
-		os.Exit(0)
-	} else if port < 0 || port > 65535 {
-		globals.Logger.Errorf("PN_SECURE_SERVER_PORT is not a valid port. Expected 0-65535, got %s", secureServerPort)
-		os.Exit(0)
 	}
 
 	database.ConnectPostgres()

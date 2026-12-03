@@ -9,9 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Protarium-Network/wii-sports-club/database"
-	globals "github.com/Protarium-Network/wii-sports-club/globals"
-	wscranking "github.com/Protarium-Network/wii-sports-club/nex/wscranking"
 	nex "github.com/PretendoNetwork/nex-go/v2"
 	nex_constants "github.com/PretendoNetwork/nex-go/v2/constants"
 	nex_types "github.com/PretendoNetwork/nex-go/v2/types"
@@ -35,10 +32,11 @@ import (
 	notifications_types "github.com/PretendoNetwork/nex-protocols-go/v2/notifications/types"
 	ranking "github.com/PretendoNetwork/nex-protocols-go/v2/ranking"
 	secure "github.com/PretendoNetwork/nex-protocols-go/v2/secure-connection"
-	service_item "github.com/PretendoNetwork/nex-protocols-go/v2/service-item/wii-sports-club"
-	service_item_types "github.com/PretendoNetwork/nex-protocols-go/v2/service-item/wii-sports-club/types"
 	utility "github.com/PretendoNetwork/nex-protocols-go/v2/utility"
 	pqextended "github.com/PretendoNetwork/pq-extended"
+	"github.com/Protarium-Network/wii-sports-club/database"
+	globals "github.com/Protarium-Network/wii-sports-club/globals"
+	wscranking "github.com/Protarium-Network/wii-sports-club/nex/wscranking"
 )
 
 func registerCommonSecureServerProtocols() {
@@ -661,28 +659,7 @@ func registerCommonSecureServerProtocols() {
 	ranking_protocol.UploadCommonData = database.UploadCommonData
 	ranking_protocol.InsertRankingByPIDAndRankingScoreData = database.InsertRankingByPIDAndRankingScoreData
 
-	// --- Mock Service Item (Wii Sports Club) ---
-	serviceItemProtocol := service_item.NewProtocol(globals.SecureEndpoint)
-	serviceItemProtocol.GetServiceItemRightRequest = func(err error, packet nex.PacketInterface, callID uint32, getServiceItemRightParam service_item_types.ServiceItemGetServiceItemRightParam) (*nex.RMCMessage, *nex.Error) {
-		fmt.Printf("[SERVICE ITEM] GetServiceItemRightRequest appelé pour autoriser l'accès aux sports !\n")
-
-		// On renvoie une liste vide, ce qui dans la plupart des cas suffit pour faire croire
-		// à la console qu'il n'y a pas d'erreur ou d'achat manquant.
-		response := service_item_types.NewServiceItemGetServiceItemRightResponse()
-
-		rmcResponseStream := nex.NewByteStreamOut(globals.SecureEndpoint.LibraryVersions(), globals.SecureEndpoint.ByteStreamSettings())
-		response.WriteTo(rmcResponseStream)
-		rmcResponseBody := rmcResponseStream.Bytes()
-
-		rmcResponse := nex.NewRMCSuccess(globals.SecureEndpoint, rmcResponseBody)
-		rmcResponse.ProtocolID = service_item.ProtocolID
-		rmcResponse.MethodID = service_item.MethodGetServiceItemRightRequest
-		rmcResponse.CallID = callID
-
-		return rmcResponse, nil
-	}
-	globals.SecureEndpoint.RegisterServiceProtocol(serviceItemProtocol)
-	// -------------------------------------------
+	registerServiceItemProtocol(globals.SecureEndpoint)
 
 	startDashboardAPI()
 }

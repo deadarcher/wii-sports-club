@@ -1,25 +1,23 @@
 package globals
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/binary"
+	"context"
 
+	pb "github.com/PretendoNetwork/grpc/go/account/v2"
+	"github.com/PretendoNetwork/nex-go/v2"
 	"github.com/PretendoNetwork/nex-go/v2/types"
+	"google.golang.org/grpc/metadata"
 )
 
+// PasswordFromPID fetches the NEX password for a PID from the account server.
 func PasswordFromPID(pid types.PID) (string, uint32) {
-	if len(NEXPasswordSecret) < 32 {
-		return "", 1
+	ctx := metadata.NewOutgoingContext(context.Background(), GRPCAccountCommonMetadata)
+
+	response, err := GRPCAccountClient.GetNEXPassword(ctx, &pb.GetNEXPasswordRequest{Pid: uint32(pid)})
+	if err != nil {
+		Logger.Errorf("GetNEXPassword failed for PID %d: %v", pid, err)
+		return "", nex.ResultCodes.RendezVous.InvalidUsername
 	}
 
-	pidBytes := make([]byte, 8)
-	binary.LittleEndian.PutUint64(pidBytes, uint64(pid))
-	mac := hmac.New(sha256.New, NEXPasswordSecret)
-	_, _ = mac.Write(pidBytes)
-
-	// A stable per-PID password lets the account endpoint and NEX auth server
-	// independently derive the same secret without storing credentials.
-	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), 0
+	return response.Password, 0
 }
