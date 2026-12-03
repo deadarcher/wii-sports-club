@@ -104,18 +104,16 @@ func RemoveSession(gid uint32) {
 
 // GetSportName converts a GameMode to a human-readable sport name
 func GetSportName(gameMode uint32) string {
-	// Wii Sports Club sport detection based on GameMode high byte
+	// Wii Sports Club sport detection based on GameMode high byte, as seen from the
+	// USA v112 client: golf 0x02002400, tennis 0x010B2400, 10-pin bowling 0x03012400.
+	// Baseball and boxing have not been captured yet.
 	switch gameMode >> 24 {
-	case 0x03:
-		return "⛳ Golf"
-	case 0x04:
+	case 0x01:
 		return "🎾 Tennis"
 	case 0x02:
+		return "⛳ Golf"
+	case 0x03:
 		return "🎳 Bowling"
-	case 0x01:
-		return "⚾ Baseball"
-	case 0x05:
-		return "🥊 Boxe"
 	default:
 		return "🎮 Inconnu"
 	}
